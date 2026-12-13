@@ -92,7 +92,8 @@ The fullest surface. Unknown fields are ignored (not rejected).
 
 **Sampling note.** The client's generation controls shape **only the synthesizer** — it produces
 the visible answer. Advisory members keep their own tuned params, so a client `max_tokens` never
-truncates a member's internal reasoning.
+truncates a member's internal reasoning. Because a cap that small is a request for a stub answer,
+`defaults.fanout.skip_below_max_output_tokens` can skip the panel entirely for it.
 
 **Response (non-streaming)** — a `chat.completion` object. `choices[0].message` carries `content`,
 optional `reasoning_content`, and optional `tool_calls`. `usage` includes
@@ -671,3 +672,8 @@ Behaviors worth knowing when comparing MoM to a single-model backend:
 - **Tool-continuation turns skip fan-out.** When the conversation tail is tool results, the request
   is a **relay**: it goes straight to the synthesizer (no fresh fan-out), recorded with
   `turn_type: relay`. A `FanoutSkipped` event marks it in the stream.
+
+- **A tiny output budget skips fan-out** (`defaults.fanout.skip_below_max_output_tokens`, unset by
+  default). A client that asks for fewer than the configured number of tokens wants a stub, so the
+  request goes straight to the synthesizer with that cap, recorded as `turn_type: budget` and
+  marked by a `FanoutSkipped` event with `reason: small_budget`. Members are never capped by it.

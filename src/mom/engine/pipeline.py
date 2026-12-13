@@ -688,7 +688,13 @@ def _synth_spec(plan: ExecutionPlan, messages: list[dict[str, object]]) -> CallS
 
 async def run_ensemble(plan: ExecutionPlan, deps: PipelineDeps) -> AsyncIterator[StreamEvent]:
     """Run an ensemble, emitting a typed event stream. Never raises — failures are events."""
-    turn_type: TurnType = "relay" if plan.skip_reason == "tool_continuation" else "ensemble"
+    # `relay` and `budget` are both single-call turns; they are labelled apart so a metrics query
+    # can tell "the client was mid-tool-loop" from "the client asked for a stub answer".
+    turn_type: TurnType = "ensemble"
+    if plan.skip_reason == "tool_continuation":
+        turn_type = "relay"
+    elif plan.skip_reason == "small_budget":
+        turn_type = "budget"
     terminal_published = False
     run_started = deps.clock.now()
     # Bound rather than contextvars: this generator is consumed from varying tasks (the router's,

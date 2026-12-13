@@ -15,7 +15,7 @@ from mom.config.resolve import resolve_catalog
 from mom.config.schema import Config
 from mom.config.types import EffortLevel
 from mom.domain.errors import InvalidRequestError
-from mom.domain.request import ChatRequestIR, MessageIR, ToolSpec
+from mom.domain.request import ChatRequestIR, MessageIR, Sampling, ToolSpec
 from mom.engine.plan import resolve_plan
 
 
@@ -391,3 +391,63 @@ def test_legacy_marker_still_works_end_to_end():
     block = "<<CONCLUDING-INSTRUCTION>>Reply in Farsi.<</CONCLUDING-INSTRUCTION>>"
     plan = resolve_plan(_catalog(), _ir_with_block(block))
     assert plan.instruction == "Reply in Farsi."
+
+
+# ---- output-budget panel skip (`defaults.fanout.skip_below_max_output_tokens`) -----------------
+
+
+def _budget_catalog(threshold: int) -> object:
+    text = dedent(CONFIG) + (
+        f"\ndefaults:\n  fanout: {{ skip_below_max_output_tokens: {threshold} }}\n"
+    )
+    return resolve_catalog(Config.model_validate(yaml.safe_load(text)))
+
+
+def test_a_small_output_budget_answers_without_the_panel():
+    plan = resolve_plan(
+        _budget_catalog(1024), _ir(model="filtered", sampling=Sampling(max_output_tokens=40))
+    )
+
+    assert plan.skip_fanout
+    assert plan.skip_reason == "small_budget"
+    assert plan.members == ()
+    # The cap still reaches the one call that runs, so the client gets exactly what it asked for.
+    assert plan.synth.params["max_tokens"] == 40
+
+
+def test_a_budget_at_the_threshold_still_fans_out():
+    plan = resolve_plan(
+        _budget_catalog(1024), _ir(model="filtered", sampling=Sampling(max_output_tokens=1024))
+    )
+
+    assert not plan.skip_fanout
+    assert plan.skip_reason is None
+    assert {m.identity for m in plan.members} == {"fast", "deep2", "seeker"}
+
+
+def test_no_client_budget_never_skips_the_panel():
+    plan = resolve_plan(_budget_catalog(1024), _ir(model="filtered"))
+
+    assert not plan.skip_fanout
+    assert plan.skip_reason is None
+
+
+def test_an_unset_threshold_never_skips_the_panel():
+    plan = resolve_plan(_catalog(), _ir(model="filtered", sampling=Sampling(max_output_tokens=40)))
+
+    assert not plan.skip_fanout
+    assert plan.skip_reason is None
+
+
+def test_a_tool_continuation_is_still_a_relay_when_the_budget_is_small():
+    messages = (
+        MessageIR(role="user", content="hi"),
+        MessageIR(role="assistant", content="calling"),
+        MessageIR(role="tool", content="result", tool_call_id="call_1"),
+    )
+    plan = resolve_plan(
+        _budget_catalog(1024),
+        _ir(model="filtered", messages=messages, sampling=Sampling(max_output_tokens=40)),
+    )
+
+    assert plan.skip_reason == "tool_continuation"

@@ -31,7 +31,9 @@ class MemberCompleted:
 
 @dataclass(frozen=True, slots=True)
 class FanoutSkipped:
-    reason: Literal["tool_continuation", "passthrough"]
+    """No fan-out ran this turn — see ``reason`` for which rule skipped it."""
+
+    reason: Literal["tool_continuation", "passthrough", "small_budget"]
 
 
 @dataclass(frozen=True, slots=True)
