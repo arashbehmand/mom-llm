@@ -15,8 +15,9 @@ All notable changes to this project are documented in this file. The format is b
   context reads by comparing substantial answers; below a configured budget there is nothing to
   compare. With the key set, such a request goes straight to the synthesizer (which still honours
   the cap), is recorded as `turn_type: budget`, and streams a `FanoutSkipped` event with
-  `reason: small_budget`. Unset (the default) changes nothing, and a request that sends no cap is
-  never skipped — members stay uncapped either way, by design.
+  `reason: small_budget`. The aggregate (`GET /v1/metrics/usage`, `mom metrics`) carries the split
+  as `budget_calls`, next to `relay_calls`. Unset (the default) changes nothing, and a request that
+  sends no cap is never skipped — members stay uncapped either way, by design.
 - **`consult` and `submit` take `web_search`.** The MCP tools had no way to turn on the native
   web search the HTTP surfaces already offer (`web_search` / `web_search_options`), so an agent
   over MCP could never let a panel look anything up. The flag now reaches the same request field,

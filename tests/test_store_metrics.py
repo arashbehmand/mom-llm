@@ -54,17 +54,19 @@ async def test_insert_and_aggregate(store: MetricsStore):
             ),
             _metric(role="synthesis", prompt_tokens=200, completion_tokens=90, cost_usd=0.02),
             _metric(status="error", turn_type="relay", error="boom"),
+            _metric(turn_type="budget", role="synthesis"),
         ]
     )
-    assert await store.count() == 3
+    assert await store.count() == 4
     agg = await store.aggregate()
-    assert agg["calls"] == 3
+    assert agg["calls"] == 4
     assert agg["prompt_tokens"] == 300
     assert agg["completion_tokens"] == 140
     assert agg["cached_prompt_tokens"] == 80
     assert abs(agg["cost_usd"] - 0.03) < 1e-9
     assert agg["errors"] == 1
     assert agg["relay_calls"] == 1
+    assert agg["budget_calls"] == 1
 
 
 async def test_aggregate_filters_by_time_and_ensemble(store: MetricsStore):

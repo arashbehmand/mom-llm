@@ -493,6 +493,7 @@ def metrics_usage(
     typer.echo(f"  empty:      {int(agg.get('empty', 0) or 0)}")
     typer.echo(f"  timeouts:   {int(agg.get('timeouts', 0) or 0)}")
     typer.echo(f"  relay:      {int(agg.get('relay_calls', 0) or 0)}")
+    typer.echo(f"  budget:     {int(agg.get('budget_calls', 0) or 0)}")
     typer.echo(f"estimated cache savings: ${savings:.4f}  (see --help for what 'estimated' means)")
 
     if groups is not None and by is not None:

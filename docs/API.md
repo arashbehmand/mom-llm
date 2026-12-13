@@ -313,7 +313,8 @@ GET /v1/metrics/usage?start=1753000000&model=council
 
 Returns counts and sums: `calls`, token totals (`prompt_tokens`, `completion_tokens`,
 `reasoning_tokens`, `cached_prompt_tokens`, `cache_write_tokens`), `cost_usd`, `errors`,
-`cache_hits`, and `relay_calls` (tool-continuation turns that skipped fan-out). Returns
+`cache_hits`, `relay_calls` (tool-continuation turns that skipped fan-out) and `budget_calls`
+(turns whose client output budget skipped it). Returns
 `{"calls": 0}` when metrics are unavailable.
 
 Add `by=member`, `by=turn_type`, or `by=day` to group the aggregate (SQL `GROUP BY`). Grouped
