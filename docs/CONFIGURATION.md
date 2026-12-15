@@ -288,6 +288,7 @@ defaults:
     max_concurrency: null   # cap on simultaneous member calls
     min_results: 1          # successful members required before synthesis (quorum)
     deadline: null          # optional overall fan-out wall-clock budget
+    skip_below_max_output_tokens: null  # answer without the panel under this budget
   provider_cache:
     anthropic: { enabled: true, ttl: 5m }   # Anthropic prompt-cache breakpoints
     openai:    { prompt_cache_key: auto }    # OpenAI/xAI prefix-cache affinity
@@ -326,6 +327,13 @@ and the synthesis alike.
 - `min_results` is the quorum of successful members required before synthesis proceeds.
 - `deadline` is an optional overall wall-clock budget for the fan-out; stragglers still running
   when it elapses are abandoned. `null` = no deadline (each call is still bounded by `timeout`).
+- `skip_below_max_output_tokens` answers from the synthesizer alone when the client caps its
+  answer below that many output tokens (`max_tokens`, `max_completion_tokens` and
+  `max_output_tokens` are the same request field). A panel earns its three extra context reads by
+  comparing substantial drafts; under a few hundred tokens there is nothing to compare, so the
+  panel is billed and changes nothing. `null` (the default) never skips, and a request that sends
+  no cap never skips at any threshold. The cap still reaches the synthesizer, so the answer is
+  the length the client asked for. Budget-skipped turns are recorded with `turn_type: budget`.
 
 **`defaults.provider_cache`** — controls *provider-side* prompt caching (distinct from MoM's own
 [`cache`](#cache)):

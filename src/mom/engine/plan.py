@@ -54,7 +54,7 @@ from mom.runtime.logging import get_logger
 
 logger = get_logger("mom.engine")
 
-SkipReason = Literal["passthrough", "tool_continuation"]
+SkipReason = Literal["passthrough", "tool_continuation", "small_budget"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -519,12 +519,23 @@ def resolve_plan(
     fanout = catalog.config.defaults.fanout
 
     is_relay = ensemble.tools_continuation == "relay" and classify_turn(messages) == "relay"
-    skip_fanout = ensemble.strategy == "passthrough" or is_relay
+    # A client that caps its answer below `defaults.fanout.skip_below_max_output_tokens` wants a
+    # stub: there is no substantial answer for three more drafts to improve on, so the panel buys
+    # three extra context reads and nothing else. Read from the request's one output budget, which
+    # every surface fills (`max_tokens` / `max_completion_tokens` / `max_output_tokens`).
+    small_budget = (
+        fanout.skip_below_max_output_tokens is not None
+        and ir.sampling.max_output_tokens is not None
+        and ir.sampling.max_output_tokens < fanout.skip_below_max_output_tokens
+    )
+    skip_fanout = ensemble.strategy == "passthrough" or is_relay or small_budget
     skip_reason: SkipReason | None = None
     if ensemble.strategy == "passthrough":
         skip_reason = "passthrough"
     elif is_relay:
         skip_reason = "tool_continuation"
+    elif small_budget:
+        skip_reason = "small_budget"
 
     if (
         directives is not None
