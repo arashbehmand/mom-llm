@@ -69,7 +69,7 @@ llms:
   # roughly GPT-6-Astra quality at ~15% of its per-task cost — and takes the everyday Sol seats.
   # 6.1-sol KEEPS the code-panel seats: AA's Coding Agent Index has 6.2-sol three points under
   # its predecessor (a 14-point SWE-Atlas-QnA drop), so the newer pin would be a downgrade
-  # exactly there. Astra: $8/$40 (20% below GPT-6 Astra), #2 on the index at 62 — the emom seat.
+  # exactly there. The Astra seat moved on to 6.3 (below); 6.2-astra retired with it.
   # Ladders mirror the proven 6.1/6 shapes; `p` is the served pro mode, like oai61s-p.
   oai62s:
     model: openai/gpt-6.2-sol
@@ -82,11 +82,14 @@ llms:
       h:  { params: { reasoning_effort: high } }
       xh: { params: { reasoning_effort: xhigh } }
       p:  { params: { reasoning: { effort: max, mode: pro } } }
-  oai62a:
-    model: openai/gpt-6.2-astra
+  # GPT-6.3 Astra (2026-12-11): #2 on the AA index at 64, one point behind fable 5.2, and it
+  # closes 6.2's coding-index gap. Same $8/$40; low and xhigh rungs verified through the Codex
+  # channel 2026-12-18. Replaces gpt-6.2-astra, which retired with the seat.
+  oai63a:
+    model: openai/gpt-6.3-astra
     api: responses
     search: { tools: [{ type: web_search }] }
-    pricing: { input_per_1m: 8.00, output_per_1m: 40.00 }  # litellm 1.110 still predates the 6.2 pair
+    pricing: { input_per_1m: 8.00, output_per_1m: 40.00 }  # litellm 1.110 predates 6.3
     variants:
       l:  { params: { reasoning_effort: low } }
       m:  { params: { reasoning_effort: medium } }
@@ -141,7 +144,7 @@ llms:
       h: { params: { reasoning_effort: high } }
   # Gemini 4 Carbon — the family's deliberate long-horizon flagship (AA 59-60, ~37 min/task on
   # AA's agentic suite), and deliberately UNSEATED: it belongs to the same class as the
-  # overlay-excluded heavies (oai62a, cl52f) — too slow for every fan-out — and the per-turn
+  # overlay-excluded heavies (oai63a, cl52f) — too slow for every fan-out — and the per-turn
   # `<<SYSTEM>> include: g4c` is how it joins a panel when a problem deserves it, exactly like
   # fable and astra before it. NOT on the Antigravity channel, so it meters direct on
   # GOOGLE_API_KEY wherever it is pulled in.
@@ -324,8 +327,14 @@ llms:
   # litellm crash that kept glm-5.2 search-less, so the GLM seats get web search for the first
   # time. glm53f is the $0.07/$0.25 flash sibling with the same 1.3M window.
   glm53:    { model: openrouter/z-ai/glm-5.3, search: { extra_body: { plugins: [{ id: web }] } } }
+  # GLM 5.4 (2026-12-02, $1.40/$4.40, 1M): catalog-only — the GLM seats ride the z.ai Coding
+  # Plan, which still serves only 5.3 (probed 2026-12-18). Seats move when the plan catches up.
+  glm54:    { model: openrouter/z-ai/glm-5.4, search: { extra_body: { plugins: [{ id: web }] } } }
   glm53f:   { model: openrouter/z-ai/glm-5.3-flash, search: { extra_body: { plugins: [{ id: web }] } } }
   m3:       { model: openrouter/minimax/minimax-m3, search: { extra_body: { plugins: [{ id: web }] } } }
+  # MiniMax M4 (2026-12-03, $0.80/$3.10, 1M): catalog-only for the same reason — m3 rides the
+  # mmx sub, M4 would meter. Seats move when mmx serves it.
+  m4:       { model: openrouter/minimax/minimax-m4, search: { extra_body: { plugins: [{ id: web }] } } }
   mimo26:   { model: openrouter/xiaomi/mimo-v2.6-pro:nitro, search: { extra_body: { plugins: [{ id: web }] } } }
 
   # Newcomers since the last catalog pass. Left variant-free on purpose: each one's reasoning
@@ -356,12 +365,13 @@ llms:
   # Latency-tested additions (TTFT/total on a one-line prompt, 2026-08-18):
   mercury25: { model: openrouter/inception/mercury-2.5, search: { extra_body: { plugins: [{ id: web }] } } } # diffusion LLM, 1.2s/1.2s at $0.04/$0.15
   step37f:  { model: openrouter/stepfun/step-3.7-flash, search: { extra_body: { plugins: [{ id: web }] } } } # StepFun MoE, 0.6s TTFT
+  step5:    { model: openrouter/stepfun/step-5, search: { extra_body: { plugins: [{ id: web }] } } } # StepFun's flagship, GA 2026-11-30 ($1/$2.70, 1M) — took the hmom StepFun seat at GA, as the note below promised
   granite42: { model: openrouter/ibm-granite/granite-4.2-8b, search: { extra_body: { plugins: [{ id: web }] } } } # IBM, 0.6s TTFT at $0.10/$0.15
   nova2l:   { model: openrouter/amazon/nova-2-lite-v1, search: { extra_body: { plugins: [{ id: web }] } } }  # Amazon, 1M ctx, 0.7s/0.8s
   nex25p:   { model: openrouter/nex-agi/nex-n2.5-pro, search: { extra_body: { plugins: [{ id: web }] } } }   # Nex AGI, agentic coding, 1.9s TTFT at $0.07/$0.25
   lfm25:    { model: openrouter/liquid/lfm-2.5-24b-a2b, search: { extra_body: { plugins: [{ id: web }] } } } # Liquid AI MoE, always-reasons, 0.6s TTFT at $0.05/$0.70
-  # stepfun/step-5-preview (flagship, $1/$2.70) passes probes but is a PREVIEW slug — owner
-  # promotes previews explicitly; revisit at GA. step37f stays the StepFun seat meanwhile.
+  # step-5 went GA 2026-11-30 and took the hmom StepFun seat (its preview-era note here had
+  # promised the revisit); step37f stays catalogued as the fast cheap sibling.
 
   # Tencent's dedicated machine-translation line (hy-mt2) — a true specialist for the translation
   # panels (flawless one-liner French in 1.6s, 2026-09-04). Its window is only 8K, so
@@ -690,7 +700,7 @@ ensembles:
       - longcat2
       - hy4
       - mstl4
-      - step37f
+      - step5
     synthesizer:
       llm: g4n
       effort: [low, medium, high]
@@ -719,7 +729,7 @@ ensembles:
       # The two priciest flagships sit on the panel HERE, where emom describes the ideal roster.
       # A deployment that doesn't want them on every fan-out drops them in its own overlay with
       # `ensembles.emom.members_exclude` — an edit here changes the panel for every deployment.
-      - { llm: oai62a, effort: [medium, high, xhigh] }   # same cells as its oai62s sibling
+      - { llm: oai63a, effort: [medium, high, xhigh] }   # same cells as its oai62s sibling
       - { llm: cl55op,  effort: [high, xhigh, max] }
       - { llm: cl55st,  effort: [high, xhigh, max] }
       - { llm: cl52f,  effort: [high, xhigh, max] }
