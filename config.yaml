@@ -327,13 +327,13 @@ llms:
   # litellm crash that kept glm-5.2 search-less, so the GLM seats get web search for the first
   # time. glm53f is the $0.07/$0.25 flash sibling with the same 1.3M window.
   glm53:    { model: openrouter/z-ai/glm-5.3, search: { extra_body: { plugins: [{ id: web }] } } }
-  # GLM 5.4 (2026-12-02, $1.40/$4.40, 1M): catalog-only — the GLM seats ride the z.ai Coding
-  # Plan, which still serves only 5.3 (probed 2026-12-18). Seats move when the plan catches up.
+  # GLM 5.4 (2026-12-02, $1.40/$4.40, 1M): took the six GLM seats 2026-12-19, when the z.ai
+  # Coding Plan started serving it. glm53 stays in the catalog for `include:`.
   glm54:    { model: openrouter/z-ai/glm-5.4, search: { extra_body: { plugins: [{ id: web }] } } }
   glm53f:   { model: openrouter/z-ai/glm-5.3-flash, search: { extra_body: { plugins: [{ id: web }] } } }
   m3:       { model: openrouter/minimax/minimax-m3, search: { extra_body: { plugins: [{ id: web }] } } }
-  # MiniMax M4 (2026-12-03, $0.80/$3.10, 1M): catalog-only for the same reason — m3 rides the
-  # mmx sub, M4 would meter. Seats move when mmx serves it.
+  # MiniMax M4 (2026-12-03, $0.80/$3.10, 1M): took the three MiniMax seats 2026-12-19, when the
+  # mmx sub started serving it. m3 stays in the catalog for `include:`.
   m4:       { model: openrouter/minimax/minimax-m4, search: { extra_body: { plugins: [{ id: web }] } } }
   mimo26:   { model: openrouter/xiaomi/mimo-v2.6-pro:nitro, search: { extra_body: { plugins: [{ id: web }] } } }
 
@@ -638,7 +638,7 @@ ensembles:
       - { llm: cl55op,  effort: [low, medium, high] }
       - { llm: grok47, effort: [low, medium, high] }
       - qwn38max
-      - glm53
+      - glm54
       - { llm: k31p,   effort: [low, high, max] }
     # Synth effort tracks the requested tier (low at the default tier) — reviewed and kept as-is:
     # a `minimal`-effort synth was too weak to attentively weigh one dissenting real-search
@@ -666,7 +666,7 @@ ensembles:
       # "opinions" isn't opinion diversity, just a spent seat; merged into one tiered member.
       - { llm: grok47, effort: [low, medium, high] }
       - { llm: k31p,   effort: [low, high, max] }
-      - glm53
+      - glm54
       - qwn38max
     synthesizer:
       llm: g4h
@@ -695,8 +695,8 @@ ensembles:
       - nem3u
       - qwn38max
       - { llm: k31p,   effort: ["off", low, high] }
-      - glm53
-      - m3
+      - glm54
+      - m4
       - longcat2
       - hy4
       - mstl4
@@ -739,7 +739,7 @@ ensembles:
       # here; Spark 1.3 keeps its hmom seat (48 on the AA index, but one lineage gets one seat).
       - { llm: musew,  effort: [high, xhigh, max] }
       - { llm: ink,    effort: [medium, high, max] }
-      - glm53
+      - glm54
       - mimo26
       - { llm: k31p,   effort: [low, high, max] }
     synthesizer:
@@ -763,9 +763,9 @@ ensembles:
       - { llm: cl55op,    effort: [low, medium, high] }
       - { llm: grok47,   effort: [medium, high, high] }
       - grokbuild
-      - glm53
+      - glm54
       - k27code
-      - m3
+      - m4
       - mimo26
       - seed2c
       - katair
@@ -804,8 +804,8 @@ ensembles:
       - mcode
       - qwn38max
       - k27code
-      - glm53
-      - m3
+      - glm54
+      - m4
       - seed2c
       - laguna
     synthesizer:
