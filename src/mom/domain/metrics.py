@@ -13,7 +13,7 @@ from mom.domain.results import OutcomeStatus
 
 
 Role = Literal["fanout", "synthesis"]
-TurnType = Literal["ensemble", "relay"]
+TurnType = Literal["ensemble", "relay", "budget"]
 
 
 @dataclass(frozen=True, slots=True)

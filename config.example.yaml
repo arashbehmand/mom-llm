@@ -38,6 +38,8 @@ defaults:
     min_results: 1        # quorum: successful members required before synthesis
     detach_on_disconnect: false  # true: on disconnect, let members finish + cache (retry hits
                                  # cache -> straight to synth) instead of cancelling them
+    # skip_below_max_output_tokens: 1024  # answer without the panel when the client's
+                                 # max_tokens is below this (a stub ask, not an answer to compare)
   provider_cache:
     anthropic: { enabled: true, ttl: 5m }
     openai: { prompt_cache_key: auto }

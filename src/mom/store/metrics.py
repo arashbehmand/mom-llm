@@ -140,7 +140,11 @@ _AGGREGATE_COLUMNS = (
     "SUM(CASE WHEN cache_hit = 1 THEN 1 ELSE 0 END) AS cache_hits, "
     # A cache hit costs $0 by construction; everything else was a real (attempted) upstream call.
     "SUM(CASE WHEN cache_hit = 0 THEN 1 ELSE 0 END) AS billable_calls, "
-    "SUM(CASE WHEN turn_type = 'relay' THEN 1 ELSE 0 END) AS relay_calls"
+    "SUM(CASE WHEN turn_type = 'relay' THEN 1 ELSE 0 END) AS relay_calls, "
+    # Single-call turns the CLIENT asked for, not ones the conversation forced: a tiny output
+    # budget answers from the synthesizer alone
+    # (`defaults.fanout.skip_below_max_output_tokens`).
+    "SUM(CASE WHEN turn_type = 'budget' THEN 1 ELSE 0 END) AS budget_calls"
 )
 _AGGREGATE_SELECT = f"SELECT {_AGGREGATE_COLUMNS} FROM llm_calls"  # noqa: S608 (constant columns)
 

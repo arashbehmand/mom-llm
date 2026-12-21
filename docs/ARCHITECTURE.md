@@ -51,7 +51,7 @@ The event vocabulary is small and provider-neutral:
 | --- | --- |
 | `FanoutStarted(identity, model)` | a member call is about to run |
 | `MemberCompleted(outcome)` | a member finished (carries a `ModelOutcome`: content, usage, cost, status) |
-| `FanoutSkipped(reason)` | fan-out was bypassed (`passthrough` or `tool_continuation`) |
+| `FanoutSkipped(reason)` | fan-out was bypassed (`passthrough`, `tool_continuation` or `small_budget`) |
 | `SynthesisStarted(llm, model)` | the synthesizer stream is opening |
 | `AnswerDelta(content?, reasoning?)` | a synthesizer text/reasoning delta |
 | `ToolCallStarted(index, call_id, name)` | the synthesizer opened a tool call |
@@ -192,7 +192,9 @@ Client generation controls (`temperature`, `top_p`, `max_tokens`, `stop`, `seed`
 the **synthesizer only** — it produces the client-visible output. Advisory members keep their own
 tuned params, so a client `max_tokens` never truncates a member's internal reasoning. Client-sent
 values win over the synthesizer's configured defaults; honoring them is the whole point (v1 dropped
-them silently).
+them silently). A cap small enough to be a request for a stub instead of an answer can skip the
+panel altogether (`defaults.fanout.skip_below_max_output_tokens`), in which case that one call is
+the whole turn.
 
 ---
 
@@ -281,8 +283,9 @@ thread, so writes serialize naturally and never block the event loop.
   `MetricsRecorder` — a bounded `asyncio.Queue` (maxsize 1000) drained by a single background worker
   in batches — so a slow disk can **never backpressure token streaming**. On overflow a row is
   dropped and a counter is bumped; the row is written **off the request path**. The schema records
-  provider cache tokens and a `turn_type` (`ensemble` vs relay `continuation`) so the relay
-  cost-savings are queryable. `GET /v1/metrics/usage` reads a single-pass aggregate from this table.
+  provider cache tokens and a `turn_type` (`ensemble` for a panel turn, `relay` for a
+  tool-continuation, `budget` for a turn whose output cap skipped the panel) so the single-call
+  savings are queryable. `GET /v1/metrics/usage` reads a single-pass aggregate from this table.
 
 ### The cache key
 
