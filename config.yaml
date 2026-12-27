@@ -75,7 +75,6 @@ llms:
     model: openai/gpt-6.2-sol
     api: responses
     search: { tools: [{ type: web_search }] }
-    pricing: { input_per_1m: 2.00, output_per_1m: 10.00 }  # litellm 1.110 still predates the 6.2 pair
     variants:
       l:  { params: { reasoning_effort: low } }
       m:  { params: { reasoning_effort: medium } }
@@ -89,7 +88,6 @@ llms:
     model: openai/gpt-6.3-astra
     api: responses
     search: { tools: [{ type: web_search }] }
-    pricing: { input_per_1m: 8.00, output_per_1m: 40.00 }  # litellm 1.110 predates 6.3
     variants:
       l:  { params: { reasoning_effort: low } }
       m:  { params: { reasoning_effort: medium } }
@@ -124,24 +122,39 @@ llms:
   # (the Oct 13 opener; AA 50), Carbon on Argon's price curve (the deliberate long-horizon
   # flagship; AA 59-60, ~37 min/task on AA's agentic suite). 3.1-pro-preview retired with the
   # wave; Hydrogen inherits every seat it held, members and synths alike, at a fraction of the
-  # old pro price. All the Gemini-4 ladders here stop at `high`: litellm rejects
-  # reasoning_effort xhigh on the gemini path (still true at 1.110, verified 2026-11-23) —
-  # revisit at the next floor bump.
+  # old pro price. litellm 1.115 cleared the old reasoning_effort-xhigh rejection on the
+  # gemini path (verified live 2026-12-27), so these ladders now carry an `xh` rung.
+  # Hydrogen's seats moved on to Helium (below) 2026-12-27; it stays catalogued for `include:`.
   g4h:
     model: gemini/gemini-4-hydrogen
     search: { web_search_options: { search_context_size: high } }
     variants:
-      l: { params: { reasoning_effort: low } }
-      m: { params: { reasoning_effort: medium } }
-      h: { params: { reasoning_effort: high } }
-  g4n:
-    model: gemini/gemini-4-neon
-    pricing: { input_per_1m: 3.00, output_per_1m: 15.00 }  # litellm 1.110 still predates Neon
+      l:  { params: { reasoning_effort: low } }
+      m:  { params: { reasoning_effort: medium } }
+      h:  { params: { reasoning_effort: high } }
+      xh: { params: { reasoning_effort: xhigh } }
+  # Gemini Helium (2026-12-18) — Google's stated replacement for Hydrogen at the same
+  # $1.50/$7.50: matches Hydrogen's top score on ~40% fewer output tokens (AA 55 at xhigh vs
+  # Hydrogen's 50), and drops the generation number from the id. It inherits every Hydrogen
+  # seat like-for-like, members and synths, the way Hydrogen inherited 3.1-pro's. Meters
+  # direct on GOOGLE_API_KEY — gemini stays off cli-proxy (the oneof bug, see the overlays).
+  ghe:
+    model: gemini/gemini-helium
+    pricing: { input_per_1m: 1.50, output_per_1m: 7.50 }  # litellm 1.115 predates Helium
     search: { web_search_options: { search_context_size: high } }
     variants:
-      l: { params: { reasoning_effort: low } }
-      m: { params: { reasoning_effort: medium } }
-      h: { params: { reasoning_effort: high } }
+      l:  { params: { reasoning_effort: low } }
+      m:  { params: { reasoning_effort: medium } }
+      h:  { params: { reasoning_effort: high } }
+      xh: { params: { reasoning_effort: xhigh } }
+  g4n:
+    model: gemini/gemini-4-neon
+    search: { web_search_options: { search_context_size: high } }
+    variants:
+      l:  { params: { reasoning_effort: low } }
+      m:  { params: { reasoning_effort: medium } }
+      h:  { params: { reasoning_effort: high } }
+      xh: { params: { reasoning_effort: xhigh } }
   # Gemini 4 Carbon — the family's deliberate long-horizon flagship (AA 59-60, ~37 min/task on
   # AA's agentic suite), and deliberately UNSEATED: it belongs to the same class as the
   # overlay-excluded heavies (oai63a, cl52f) — too slow for every fan-out — and the per-turn
@@ -150,27 +163,27 @@ llms:
   # GOOGLE_API_KEY wherever it is pulled in.
   g4c:
     model: gemini/gemini-4-carbon
-    pricing: { input_per_1m: 4.00, output_per_1m: 20.00 }  # Dec-1-2026 rates; $2/$10 until then (litellm 1.110 still predates Carbon)
     search: { web_search_options: { search_context_size: high } }
     variants:
-      l: { params: { reasoning_effort: low } }
-      m: { params: { reasoning_effort: medium } }
-      h: { params: { reasoning_effort: high } }
+      l:  { params: { reasoning_effort: low } }
+      m:  { params: { reasoning_effort: medium } }
+      h:  { params: { reasoning_effort: high } }
+      xh: { params: { reasoning_effort: xhigh } }
 
   # Gemini 4 Argon — unseated 2026-11-23, the same day it was seated: the owner reconsidered
   # against the index (Argon cards 50; even Hydrogen at xhigh cards 54 for less money). Stays
   # in the catalog for mom-debug and deliberate `include:`.
   g4a:
     model: gemini/gemini-4-argon
-    # Kept although litellm 1.110 knows Argon: the bundled map carries the pre-Dec $2/$10 and
-    # will lag the Dec-1 doubling — this block keeps metered cost honest past it.
-    pricing: { input_per_1m: 4.00, output_per_1m: 20.00 }  # Dec-1-2026 rates; $2/$10 until then
+    # litellm 1.115's bundled map carries the Dec-1 doubled rates ($4/$20, checked 2026-12-27),
+    # so the explicit pricing block that guarded against the lag is retired.
     search: { web_search_options: { search_context_size: high } }
     variants:
       mi: { params: { reasoning_effort: minimal } }
       l:  { params: { reasoning_effort: low } }
       m:  { params: { reasoning_effort: medium } }
       h:  { params: { reasoning_effort: high } }
+      xh: { params: { reasoning_effort: xhigh } }
 
   g35fl:
     model: gemini/gemini-3.5-flash-lite
@@ -181,8 +194,14 @@ llms:
       m:  { params: { reasoning_effort: medium } }
       h:  { params: { reasoning_effort: high } }
 
-  cl55st:
-    model: anthropic/claude-sonnet-5-5
+  # The Claude 5.6 pair (2026-12-21) took the 5.5 seats at unchanged prices — Sonnet $2/$10,
+  # Opus $4/$20, both 1M ctx. AA re-versioned its index to v5.1 around Dec 18 (scores not
+  # comparable with v5.0): Opus 5.6 cards 65.2 (#1 overall), Sonnet 5.6 59.3 (Neon-class).
+  # Ladders carried over from 5.5 unchanged. Same channel riders as every Anthropic model:
+  # day-one payload.override (claude protocol, 128k) in cli-proxy, orb registration behind it.
+  cl56st:
+    model: anthropic/claude-sonnet-5-6
+    pricing: { input_per_1m: 2.00, output_per_1m: 10.00 }  # litellm 1.115 predates the 5.6 pair
     search: { web_search_options: { search_context_size: high } }
     variants:
       l:  { params: { reasoning_effort: low, thinking: { type: adaptive } } }
@@ -202,12 +221,12 @@ llms:
       h: { params: { reasoning_effort: high, thinking: { type: adaptive } } }
 
   # The Opus 5 line thinks by DEFAULT (unlike 4.8, where an unset `thinking` meant no thinking)
-  # and carries the full five-rung ladder; 5.5 keeps both traits (ladder ends re-verified live
-  # 2026-09-29) at a LOWER price than Opus 5 ($4/$20 vs $5/$25). Never send
-  # `thinking: {type: disabled}` on this line: it is a 400 above `high` effort, and adaptive is
-  # what every rung below wants anyway.
-  cl55op:
-    model: anthropic/claude-opus-5-5
+  # and carries the full five-rung ladder; 5.5 kept both traits and 5.6 keeps them at the same
+  # $4/$20. Never send `thinking: {type: disabled}` on this line: it is a 400 above `high`
+  # effort, and adaptive is what every rung below wants anyway.
+  cl56op:
+    model: anthropic/claude-opus-5-6
+    pricing: { input_per_1m: 4.00, output_per_1m: 20.00 }  # litellm 1.115 predates the 5.6 pair
     search: { web_search_options: { search_context_size: high } }
     variants:
       l:  { params: { reasoning_effort: low, thinking: { type: adaptive } } }
@@ -222,7 +241,6 @@ llms:
   # (claude protocol, max_tokens 128000) every Anthropic model before it has needed.
   cl52f:
     model: anthropic/claude-fable-5-2
-    pricing: { input_per_1m: 8.00, output_per_1m: 40.00 }  # litellm 1.110 still predates 5.2
     search: { web_search_options: { search_context_size: high } }
     variants:
       l:  { params: { reasoning_effort: low, thinking: { type: adaptive } } }
@@ -255,7 +273,7 @@ llms:
   # is their surviving agentic-coding line. A "-latest" alias is against the house pinning style,
   # but it is the only SKU Mistral offers for this line — no dated variant exists.
   mcode:     { model: mistral/mistral-code-latest }
-  mstl4:     { model: mistral/mistral-large-4-0, pricing: { input_per_1m: 0.68, output_per_1m: 2.09 } }  # same catalog gap as g4a
+  mstl4:     { model: mistral/mistral-large-4-0 }
   qwn38max:  { model: openrouter/qwen/qwen3.8-max, search: { extra_body: { plugins: [{ id: web }] } } }
 
   # K3.1 Pro (2026-10-23, open weights, 2.8T/104B-active MoE) — Moonshot's step past K3 and the
@@ -390,6 +408,12 @@ llms:
   qwn4max: { model: openrouter/qwen/qwen4-max, search: { extra_body: { plugins: [{ id: web }] } } } # Qwen 4 flagship (2026-11-16, $1.42/$4.27, 1M ctx). qwn38max keeps the seats: it rides the ocg sub, this one would meter.
   ink2s:   { model: openrouter/thinkingmachines/inkling-2-small, search: { extra_body: { plugins: [{ id: web }] } } } # Inkling 2 small tier (2026-11-09); no full-size 2 yet — ink keeps its philosophy seat
   musee:   { model: openrouter/meta/muse-ember, search: { extra_body: { plugins: [{ id: web }] } } } # Meta's cheap-fast line (2026-11-09, $0.10/$0.50) — the Meta voice mom-mini lacked
+
+  # The late-December 2026 arrivals, catalog-only until they earn seats (all probed live on
+  # OpenRouter 2026-12-27):
+  hy41f: { model: openrouter/tencent/hy4.1-flash, search: { extra_body: { plugins: [{ id: web }] } } } # Hunyuan 4.1 flash (Dec 24, open weights, 220B/12B-active, 1M ctx) — hy4 keeps the Tencent seat
+  k32f:  { model: openrouter/moonshotai/kimi-k3.2-flash, search: { extra_body: { plugins: [{ id: web }] } } } # Moonshot's first flash tier (Dec 21, 1M ctx, ~M4-class on AA); no Moonshot-API access yet, OR serves it — k31p keeps the Kimi seat
+  m5f:   { model: openrouter/mistralai/mistral-5-flash, search: { extra_body: { plugins: [{ id: web }] } } } # Mistral 5 opener (Dec 17) — flash/nano only so far; mstl4 keeps the seats until a Large 5 lands
 
   # Preview slugs get promoted onto panels only by the owner's explicit call, and move to the GA
   # slug when one ships (mercury-2.5 graduated 2026-09-29; hy4 graduated 2026-11-23).
@@ -632,10 +656,10 @@ ensembles:
     members:
       - { llm: oai62s, effort: [low, medium, high] }
       - { llm: oai61t, effort: [low, medium, high] }
-      # Hydrogen fires even at the default low tier, where 3.1-pro used to sit out — it is
-      # flash-priced, so the old pro-cost reason for the "off" cell is gone.
-      - { llm: g4h,    effort: [low, medium, high] }
-      - { llm: cl55op,  effort: [low, medium, high] }
+      # The flash-priced Google seat fires even at the default low tier, where 3.1-pro used to
+      # sit out — no pro-cost reason for an "off" cell. Helium since 2026-12-27 (was Hydrogen).
+      - { llm: ghe,    effort: [low, medium, high] }
+      - { llm: cl56op,  effort: [low, medium, high] }
       - { llm: grok47, effort: [low, medium, high] }
       - qwn38max
       - glm54
@@ -659,9 +683,9 @@ ensembles:
     members:
       - { llm: oai62s, effort: [low, medium, high] }
       - { llm: oai61t, effort: [medium, high, high] }
-      - { llm: g4h,    effort: [low, high, high] }
+      - { llm: ghe,    effort: [low, high, high] }
       - { llm: g38f,   effort: [medium, high, high] }
-      - { llm: cl55op,  effort: [low, medium, high] }
+      - { llm: cl56op,  effort: [low, medium, high] }
       # was two members (grok at low and at high) firing at once — one architecture giving two
       # "opinions" isn't opinion diversity, just a spent seat; merged into one tiered member.
       - { llm: grok47, effort: [low, medium, high] }
@@ -669,7 +693,7 @@ ensembles:
       - glm54
       - qwn38max
     synthesizer:
-      llm: g4h
+      llm: ghe
       effort: [low, medium, high]
       prompt: synth_default
       search_prompt: synth_search
@@ -687,8 +711,8 @@ ensembles:
       # tier where the flash seat below already covers the lineage.
       - { llm: g4n,    effort: ["off", low, high] }
       - { llm: g38f,   effort: [low, medium, high] }
-      - { llm: cl55op,  effort: [low, medium, high] }
-      - { llm: cl55st,  effort: [low, medium, high] }
+      - { llm: cl56op,  effort: [low, medium, high] }
+      - { llm: cl56st,  effort: [low, medium, high] }
       - { llm: grok47, effort: [low, medium, high] }
       - { llm: muse13, effort: [low, medium, high] }
       - { llm: ink,    effort: [low, medium, high] }
@@ -725,15 +749,18 @@ ensembles:
       # open-weights entry) takes the Kimi seat. ink (AA 20-25 across its line) stays
       # deliberately — owner's call: a genuinely different reasoning philosophy is worth a seat
       # that scores poorly on a general index.
+      # Re-checked against AA v5.1 (the index re-versioned ~Dec 18; scores NOT comparable with
+      # v5.0): Opus 5.6 65.2 (#1) takes the Opus seat, fable 5.2 61.9, gpt-6.3-astra 61.5,
+      # Neon 59.4, Sonnet 5.6 59.3 — the synth seat moves to Sonnet 5.6 with it (2026-12-27).
       - { llm: oai62s, effort: [medium, high, xhigh] }
       # The two priciest flagships sit on the panel HERE, where emom describes the ideal roster.
       # A deployment that doesn't want them on every fan-out drops them in its own overlay with
       # `ensembles.emom.members_exclude` — an edit here changes the panel for every deployment.
       - { llm: oai63a, effort: [medium, high, xhigh] }   # same cells as its oai62s sibling
-      - { llm: cl55op,  effort: [high, xhigh, max] }
-      - { llm: cl55st,  effort: [high, xhigh, max] }
+      - { llm: cl56op,  effort: [high, xhigh, max] }
+      - { llm: cl56st,  effort: [high, xhigh, max] }
       - { llm: cl52f,  effort: [high, xhigh, max] }
-      - { llm: g4n,    effort: [medium, high, high] }  # ladder tops at `high` until litellm learns Gemini-4 xhigh
+      - { llm: g4n,    effort: [medium, high, xhigh] }  # xh rung unlocked by litellm 1.115 (2026-12-27)
       - { llm: grok47, effort: [medium, high, xhigh] }  # ceiling rose to xhigh, so the top tier follows it
       # Muse Wonder (2026-10-12) is Meta's frontier line above Spark — it takes the flagship seat
       # here; Spark 1.3 keeps its hmom seat (48 on the AA index, but one lineage gets one seat).
@@ -743,7 +770,7 @@ ensembles:
       - mimo26
       - { llm: k31p,   effort: [low, high, max] }
     synthesizer:
-      llm: cl55st
+      llm: cl56st
       effort: high
       prompt: synth_default
       search_prompt: synth_search
@@ -759,8 +786,8 @@ ensembles:
       - { llm: oai61s,   effort: [low, medium, high] }
       - { llm: oai53cdx, effort: ["off", medium, high] }
       - { llm: oai61t,   effort: [low, medium, high] }
-      - { llm: g4h,      effort: [low, high, high] }
-      - { llm: cl55op,    effort: [low, medium, high] }
+      - { llm: ghe,      effort: [low, high, high] }
+      - { llm: cl56op,    effort: [low, medium, high] }
       - { llm: grok47,   effort: [medium, high, high] }
       - grokbuild
       - glm54
@@ -771,7 +798,7 @@ ensembles:
       - katair
       - nex25p
     synthesizer:
-      llm: g4h
+      llm: ghe
       effort: [low, medium, high]
       prompt: synth_default
       search_prompt: synth_search
@@ -781,7 +808,7 @@ ensembles:
       Creative Mom — a panel for creative writing and brainstorming, synthesized with a
       voice-preserving prompt that commits to one strong spine instead of averaging into
       committee prose.
-    members: [oai61s-m, g38f-h, cl55op-m, cl55st-l, grok47-h, qwn38max]
+    members: [oai61s-m, g38f-h, cl56op-m, cl56st-l, grok47-h, qwn38max]
     synthesizer:
       llm: oai61s-m
       prompt: synth_creative
@@ -798,7 +825,7 @@ ensembles:
       - { llm: oai53cdx, effort: ["off", medium, high] }
       - { llm: oai61t,   effort: [low, medium, high] }
       - { llm: g4n,      effort: ["off", low, high] }  # the pro-class Google seat on the elite council
-      - { llm: cl55op,    effort: [low, medium, high] }
+      - { llm: cl56op,    effort: [low, medium, high] }
       - { llm: grok47,   effort: [low, medium, high] }
       - grokbuild
       - mcode
@@ -809,7 +836,7 @@ ensembles:
       - seed2c
       - laguna
     synthesizer:
-      llm: cl55op
+      llm: cl56op
       effort: [low, medium, high]
       prompt: synth_default
       search_prompt: synth_search
@@ -888,9 +915,9 @@ ensembles:
       - { llm: g38f,   effort: [low, medium, high] }
       - { llm: g4n,    effort: ["off", low, high] }
       - { llm: oai62s, effort: ["off", low, medium] }  # the Sol line has no `none` rung; off beats repeating the floor
-      - { llm: cl55st,  effort: ["off", low, medium] }
+      - { llm: cl56st,  effort: ["off", low, medium] }
     synthesizer:
-      llm: cl55st
+      llm: cl56st
       effort: high
       prompt: synth_translate
     show_work: inline
