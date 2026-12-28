@@ -277,9 +277,10 @@ llms:
   qwn38max:  { model: openrouter/qwen/qwen3.8-max, search: { extra_body: { plugins: [{ id: web }] } } }
 
   # K3.1 Pro (2026-10-23, open weights, 2.8T/104B-active MoE) — Moonshot's step past K3 and the
-  # strongest open-weights score in this catalog (Vals 62.5%). NOT on the Kimi For Coding sub:
-  # the plan answers k3.1-pro with "upgrade your plan" (2026-11-23), so this seat meters on
-  # OpenRouter everywhere — re-add an overlay route like the old k3 line if the plan catches up.
+  # strongest open-weights score in this catalog (Vals 62.5%). On the Kimi For Coding sub since
+  # the 2026-12-28 renewal (the earlier plan refused k3.1-pro from 2026-11-23), so boxes with
+  # cli-proxy route it there via overlay — the old k3 line's shape — and only no-proxy deploys
+  # meter this route.
   k31p:
     # :nitro = OpenRouter's throughput-sorted provider routing. The bare slug routes by price and
     # was landing on sluggish providers (owner-observed on k3; measured 2026-08-18: totals swung
