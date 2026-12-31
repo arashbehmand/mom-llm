@@ -316,6 +316,8 @@ def usage_report(
         timeouts=int(totals.get("timeouts") or 0),
         cache_hits=int(totals.get("cache_hits") or 0),
         billable_calls=int(totals.get("billable_calls") or 0),
+        relay_calls=int(totals.get("relay_calls") or 0),
+        small_budget_calls=int(totals.get("small_budget_calls") or 0),
         estimated_cache_savings_usd=savings,
         by_ensemble=[_usage_group(row, "ensemble") for row in by_ensemble],
         by_llm=[_usage_group(row, "member") for row in by_llm],

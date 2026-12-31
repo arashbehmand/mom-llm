@@ -15,7 +15,7 @@ from mom.config.resolve import resolve_catalog
 from mom.config.schema import Config
 from mom.config.types import EffortLevel
 from mom.domain.errors import InvalidRequestError
-from mom.domain.request import ChatRequestIR, MessageIR, Sampling, ToolSpec
+from mom.domain.request import ChatRequestIR, ImagePart, MessageIR, Sampling, TextPart, ToolSpec
 from mom.engine.plan import resolve_plan
 
 
@@ -451,3 +451,82 @@ def test_a_tool_continuation_is_still_a_relay_when_the_budget_is_small():
     )
 
     assert plan.skip_reason == "tool_continuation"
+
+
+def _budget_plan(config: str, **overrides):
+    text = dedent(config) + "\ndefaults:\n  fanout: { skip_below_max_output_tokens: 1024 }\n"
+    catalog = resolve_catalog(Config.model_validate(yaml.safe_load(text)))
+    overrides.setdefault("sampling", Sampling(max_output_tokens=40))
+    return resolve_plan(catalog, _ir(model="e", **overrides))
+
+
+_IMAGE = MessageIR(role="user", content=(ImagePart(url="data:image/png;base64,AA=="),))
+_PANEL_NEEDS = [{"web_search": True}, {"messages": (_IMAGE,)}]
+
+
+def _with_block(block: str, need: dict[str, object]) -> dict[str, object]:
+    """``need`` with a ``<<SYSTEM>>`` block added to its (single) user message."""
+    (message,) = need.get("messages", (MessageIR(role="user", content="hi"),))
+    parts = (
+        (TextPart(text=message.content),) if isinstance(message.content, str) else message.content
+    )
+    content = (*parts, TextPart(text=f"<<SYSTEM>>{block}<</SYSTEM>>"))
+    return {**need, "messages": (MessageIR(role="user", content=content),)}
+
+
+_GUARDS = """
+version: 2
+llms:
+  seer:  { model: openai/seer, search: { web_search_options: {} } }
+  solo:  { model: openai/solo, max_input_tokens: 10, capabilities: { vision: false } }
+  both:  { model: openai/both, search: { web_search_options: {} } }
+ensembles:
+  e:
+    members: [{ llm: seer }]
+    synthesizer: { llm: solo, prompt: p }
+prompts:
+  p: "synthesize"
+"""
+
+
+@pytest.mark.parametrize("need", _PANEL_NEEDS)
+def test_a_small_budget_keeps_the_panel_the_synthesizer_cannot_replace(need):
+    plan = _budget_plan(_GUARDS, **need)
+
+    assert not plan.skip_fanout
+    assert [m.identity for m in plan.members] == ["seer"]
+
+
+@pytest.mark.parametrize("need", _PANEL_NEEDS)
+def test_a_small_budget_skips_when_the_effective_synthesizer_can_do_it(need):
+    plan = _budget_plan(_GUARDS, **_with_block("synth: both", need))
+
+    assert plan.skip_reason == "small_budget"
+
+
+@pytest.mark.parametrize("strategy", ["vote", "first", "arbitrate"])
+def test_a_small_budget_leaves_member_tool_selection_alone(strategy):
+    config = _GUARDS.replace("  e:\n", f"  e:\n    tools: {{ strategy: {strategy} }}\n")
+    tools = (ToolSpec(name="lookup", description="d", parameters={"type": "object"}),)
+
+    assert _budget_plan(config, tools=tools).skip_fanout == (strategy == "arbitrate")
+
+
+@pytest.mark.parametrize("cap", [0, -1])
+def test_a_cap_of_zero_or_less_is_not_a_small_budget(cap):
+    assert not _budget_plan(_GUARDS, sampling=Sampling(max_output_tokens=cap)).skip_fanout
+
+
+def test_a_small_budget_still_rejects_oversized_input():
+    config = _GUARDS.replace("  e:\n", "  e:\n    on_input_overflow: reject\n")
+    messages = (MessageIR(role="user", content="x" * 400),)
+
+    with pytest.raises(InvalidRequestError, match="max_input_tokens=10"):
+        _budget_plan(config, messages=messages)
+
+
+def test_a_roster_directive_on_a_small_budget_turn_is_a_notice():
+    plan = _budget_plan(_GUARDS, **_with_block("only: seer", {}))
+
+    assert plan.skip_reason == "small_budget"
+    assert any("no panel ran" in notice for notice in plan.notices)

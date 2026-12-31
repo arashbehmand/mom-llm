@@ -14,10 +14,12 @@ All notable changes to this project are documented in this file. The format is b
   members were 98% of that request's cost and wrote 3.5k tokens. A panel earns its three extra
   context reads by comparing substantial answers; below a configured budget there is nothing to
   compare. With the key set, such a request goes straight to the synthesizer (which still honours
-  the cap), is recorded as `turn_type: budget`, and streams a `FanoutSkipped` event with
-  `reason: small_budget`. The aggregate (`GET /v1/metrics/usage`, `mom metrics`) carries the split
-  as `budget_calls`, next to `relay_calls`. Unset (the default) changes nothing, and a request that
-  sends no cap is never skipped — members stay uncapped either way, by design.
+  the cap) and is recorded as `turn_type: small_budget`. The panel still runs where the
+  synthesizer cannot do the job alone (images, web search, `vote`/`first` tool strategies), and
+  `on_input_overflow: reject` still applies. The aggregate (`GET /v1/metrics/usage`,
+  `mom metrics`, the MCP `usage` tool) counts them as `small_budget_calls`; the MCP tool now
+  reports `relay_calls` too. Unset (the default) changes nothing, and a request that sends no cap
+  is never skipped — members stay uncapped either way, by design.
 - **`consult` and `submit` take `web_search`.** The MCP tools had no way to turn on the native
   web search the HTTP surfaces already offer (`web_search` / `web_search_options`), so an agent
   over MCP could never let a panel look anything up. The flag now reaches the same request field,

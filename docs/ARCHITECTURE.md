@@ -142,8 +142,10 @@ Every endpoint follows the same five moves. Taking `POST /v1/chat/completions` a
      tier, plus web-search params when requested), and applies the **client's sampling** to the
      *synthesizer* (see "Sampling" note below);
    - filters image requests to vision-capable members;
-   - decides `skip_fanout` — a `passthrough` ensemble or a tool-continuation **relay** turn (the tail
-     of the conversation is tool results) goes straight to the synthesizer;
+   - decides `skip_fanout` — a `passthrough` ensemble, a tool-continuation **relay** turn (the tail
+     of the conversation is tool results), or a client output cap below
+     `skip_below_max_output_tokens` goes straight to the synthesizer. The last one is only a cost
+     saving, so it yields to the panel where only a member can see, search or vote;
    - attaches per-member `Pricing` (from config) for cost, and plans provider prompt-caching.
 
 3. **Fan out.** `run_ensemble` starts one task per member, gated by an `asyncio.Semaphore` so at
@@ -284,7 +286,7 @@ thread, so writes serialize naturally and never block the event loop.
   in batches — so a slow disk can **never backpressure token streaming**. On overflow a row is
   dropped and a counter is bumped; the row is written **off the request path**. The schema records
   provider cache tokens and a `turn_type` (`ensemble` for a panel turn, `relay` for a
-  tool-continuation, `budget` for a turn whose output cap skipped the panel) so the single-call
+  tool-continuation, `small_budget` for a turn whose output cap skipped the panel) so the single-call
   savings are queryable. `GET /v1/metrics/usage` reads a single-pass aggregate from this table.
 
 ### The cache key

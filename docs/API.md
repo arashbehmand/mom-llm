@@ -313,8 +313,8 @@ GET /v1/metrics/usage?start=1753000000&model=council
 
 Returns counts and sums: `calls`, token totals (`prompt_tokens`, `completion_tokens`,
 `reasoning_tokens`, `cached_prompt_tokens`, `cache_write_tokens`), `cost_usd`, `errors`,
-`cache_hits`, `relay_calls` (tool-continuation turns that skipped fan-out) and `budget_calls`
-(turns whose client output budget skipped it). Returns
+`cache_hits`, `relay_calls` (tool-continuation turns that skipped fan-out) and `small_budget_calls`
+(turns whose small output cap skipped it). Returns
 `{"calls": 0}` when metrics are unavailable.
 
 Add `by=member`, `by=turn_type`, or `by=day` to group the aggregate (SQL `GROUP BY`). Grouped
@@ -672,9 +672,11 @@ Behaviors worth knowing when comparing MoM to a single-model backend:
 
 - **Tool-continuation turns skip fan-out.** When the conversation tail is tool results, the request
   is a **relay**: it goes straight to the synthesizer (no fresh fan-out), recorded with
-  `turn_type: relay`. A `FanoutSkipped` event marks it in the stream.
+  `turn_type: relay`. The log and the progress dashboard show the reason; the response does not.
 
 - **A tiny output budget skips fan-out** (`defaults.fanout.skip_below_max_output_tokens`, unset by
   default). A client that asks for fewer than the configured number of tokens wants a stub, so the
-  request goes straight to the synthesizer with that cap, recorded as `turn_type: budget` and
-  marked by a `FanoutSkipped` event with `reason: small_budget`. Members are never capped by it.
+  request goes straight to the synthesizer with that cap, recorded as `turn_type: small_budget`.
+  The log and the progress dashboard show the reason; the response does not. Members are never
+  capped by it. The panel still runs where the synthesizer cannot do the job alone (see
+  [CONFIGURATION.md](CONFIGURATION.md)).

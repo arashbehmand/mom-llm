@@ -144,7 +144,7 @@ _AGGREGATE_COLUMNS = (
     # Single-call turns the CLIENT asked for, not ones the conversation forced: a tiny output
     # budget answers from the synthesizer alone
     # (`defaults.fanout.skip_below_max_output_tokens`).
-    "SUM(CASE WHEN turn_type = 'budget' THEN 1 ELSE 0 END) AS budget_calls"
+    "SUM(CASE WHEN turn_type = 'small_budget' THEN 1 ELSE 0 END) AS small_budget_calls"
 )
 _AGGREGATE_SELECT = f"SELECT {_AGGREGATE_COLUMNS} FROM llm_calls"  # noqa: S608 (constant columns)
 

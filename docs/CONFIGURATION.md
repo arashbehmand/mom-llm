@@ -332,8 +332,25 @@ and the synthesis alike.
   `max_output_tokens` are the same request field). A panel earns its three extra context reads by
   comparing substantial drafts; under a few hundred tokens there is nothing to compare, so the
   panel is billed and changes nothing. `null` (the default) never skips, and a request that sends
-  no cap never skips at any threshold. The cap still reaches the synthesizer, so the answer is
-  the length the client asked for. Budget-skipped turns are recorded with `turn_type: budget`.
+  no cap (or a cap of zero or less) never skips. The cap still reaches the synthesizer, so the
+  answer is the length the client asked for. Skipped turns are recorded with
+  `turn_type: small_budget`.
+
+  Keep the threshold low (256 is a reasonable start). `/v1/messages` requires `max_tokens`, so
+  Anthropic clients always send a cap: one that routinely sends 512 would lose the panel on every
+  turn under a threshold of 1024.
+
+  The panel still runs, whatever the cap, when the synthesizer cannot do the job alone: the
+  request has images and the synthesizer is `vision: false`; it asks for web search and the
+  synthesizer has no `search` block; or it has tools and the ensemble's `tools.strategy` is `vote`
+  or `first`. Under `arbitrate` the panel is skipped and the synthesizer decides on tool calls
+  without member advice. On a skipped turn:
+
+  - `on_input_overflow: reject` is checked against the synthesizer's `max_input_tokens` (no member
+    runs, so member limits do not apply);
+  - the ensemble's synthesis `prompt` is not sent, because there are no candidates to combine, so
+    do not rely on it for language or format rules;
+  - `only:`, `exclude:` and `include:` have nothing to act on, and a notice says so.
 
 **`defaults.provider_cache`** — controls *provider-side* prompt caching (distinct from MoM's own
 [`cache`](#cache)):
