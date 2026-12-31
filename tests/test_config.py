@@ -448,6 +448,20 @@ def test_effort_list_length_must_match_tiers():
         )
 
 
+def test_fanout_budget_threshold_must_be_a_positive_integer():
+    with pytest.raises(ConfigError, match="skip_below_max_output_tokens"):
+        parse_config(
+            _yaml(
+                """
+                version: 2
+                llms: { a: { model: x/y } }
+                ensembles: { e: { members: [{ llm: a }], synthesizer: { llm: a } } }
+                defaults: { fanout: { skip_below_max_output_tokens: 0 } }
+                """
+            )
+        )
+
+
 def test_unknown_member_llm_is_rejected():
     with pytest.raises(ConfigError, match="unknown llm"):
         _resolve(

@@ -314,6 +314,10 @@ class UsageReport(BaseModel):
     timeouts: int = 0
     cache_hits: int = 0
     billable_calls: int = 0
+    relay_calls: int = Field(default=0, description="Tool-continuation turns with no fan-out.")
+    small_budget_calls: int = Field(
+        default=0, description="Turns whose small output cap skipped the fan-out."
+    )
     estimated_cache_savings_usd: float = 0.0
     by_ensemble: list[UsageGroup] = Field(default_factory=list)
     by_llm: list[UsageGroup] = Field(default_factory=list)

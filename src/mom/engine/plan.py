@@ -54,7 +54,7 @@ from mom.runtime.logging import get_logger
 
 logger = get_logger("mom.engine")
 
-SkipReason = Literal["passthrough", "tool_continuation"]
+SkipReason = Literal["passthrough", "tool_continuation", "small_budget"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -490,6 +490,65 @@ def _resolve_synth(
     )
 
 
+def _skips_for_small_budget(
+    catalog: ResolvedCatalog,
+    ensemble: ResolvedEnsemble,
+    ir: ChatRequestIR,
+    synth_llm: ResolvedLlm,
+) -> bool:
+    """Whether the client's output cap is small enough to answer without the panel.
+
+    A cap below `defaults.fanout.skip_below_max_output_tokens` asks for a stub, which three more
+    drafts cannot improve. The skip is only a cost saving, so it must not take away something
+    the panel was there to do. Zero and negative caps are not stubs (some local servers read
+    ``-1`` as "no limit").
+    """
+    threshold = catalog.config.defaults.fanout.skip_below_max_output_tokens
+    cap = ir.sampling.max_output_tokens
+    if threshold is None or cap is None or not 0 < cap < threshold:
+        return False
+    if ir.tools and ensemble.tool_strategy in ("vote", "first"):
+        return False  # the members are the ones who pick the tool call
+    if ir.has_images and not _vision_ok(synth_llm):
+        return False  # only a member can read the image
+    return not (ir.web_search and not synth_llm.search)  # or only a member can search
+
+
+def _reject_oversized_solo_input(
+    ensemble: ResolvedEnsemble,
+    synth_llm: ResolvedLlm,
+    llm_name: str,
+    messages: list[dict[str, object]],
+) -> None:
+    """Keep ``on_input_overflow: reject`` a clean 400 when the synthesizer is the only call."""
+    limit = synth_llm.max_input_tokens
+    if ensemble.on_input_overflow != "reject" or limit is None:
+        return
+    estimated = _estimate_input_tokens(messages)
+    if estimated > limit:
+        raise InvalidRequestError(
+            f"input (~{estimated} tokens) exceeds max_input_tokens={limit} for llm {llm_name!r}"
+        )
+
+
+def _resolve_synth_override(
+    catalog: ResolvedCatalog,
+    syn: ResolvedSynthesizer,
+    directives: SystemDirectives | None,
+    notices: list[str],
+) -> ResolvedSynthesizer:
+    """The ensemble's synthesizer, retargeted by a ``<<SYSTEM>> synth:`` directive if it can be."""
+    if directives is None or directives.synth is None:
+        return syn
+    if directives.synth in catalog.llms:
+        return replace(syn, llm=directives.synth)
+    notices.append(
+        f"<<SYSTEM>> synth: {directives.synth!r} is not an llm in the catalog — ignored, "
+        f"keeping {syn.llm!r}.{_suggest(directives.synth, catalog.llms)}"
+    )
+    return syn
+
+
 def resolve_plan(
     catalog: ResolvedCatalog, ir: ChatRequestIR, given: SystemDirectives | None = None
 ) -> ExecutionPlan:
@@ -519,18 +578,36 @@ def resolve_plan(
     fanout = catalog.config.defaults.fanout
 
     is_relay = ensemble.tools_continuation == "relay" and classify_turn(messages) == "relay"
-    skip_fanout = ensemble.strategy == "passthrough" or is_relay
+    # Resolved before the skip decision: whether the synthesizer can answer alone depends on
+    # which llm it is, and ``synth:`` may have changed that.
+    syn = _resolve_synth_override(catalog, ensemble.synthesizer, directives, notices)
+    small_budget = (
+        ensemble.strategy != "passthrough"
+        and not is_relay
+        and _skips_for_small_budget(catalog, ensemble, ir, catalog.llms[syn.llm])
+    )
+    if small_budget:
+        _reject_oversized_solo_input(ensemble, catalog.llms[syn.llm], syn.llm, client_messages)
+    skip_fanout = ensemble.strategy == "passthrough" or is_relay or small_budget
     skip_reason: SkipReason | None = None
     if ensemble.strategy == "passthrough":
         skip_reason = "passthrough"
     elif is_relay:
         skip_reason = "tool_continuation"
+    elif small_budget:
+        skip_reason = "small_budget"
 
-    if (
-        directives is not None
-        and (directives.exclude or directives.only or directives.include)
-        and ensemble.strategy == "passthrough"
-    ):
+    roster_directive = directives is not None and bool(
+        directives.exclude or directives.only or directives.include
+    )
+    if roster_directive and small_budget:
+        notices.append(
+            "<<SYSTEM>> only:/exclude:/include: have no effect: max output tokens "
+            f"({ir.sampling.max_output_tokens}) is below "
+            f"skip_below_max_output_tokens ({fanout.skip_below_max_output_tokens}), "
+            "so no panel ran — ignored."
+        )
+    if roster_directive and ensemble.strategy == "passthrough":
         # A static property of the ensemble, so saying so beats a silent no-op — unlike a relay
         # turn (below), which stays quiet because a mid-tool-loop complaint would land in a
         # continuation the client has no way to amend.
@@ -647,15 +724,6 @@ def resolve_plan(
                 )
             )
 
-    syn = ensemble.synthesizer
-    if directives is not None and directives.synth is not None:
-        if directives.synth in catalog.llms:
-            syn = replace(syn, llm=directives.synth)
-        else:
-            notices.append(
-                f"<<SYSTEM>> synth: {directives.synth!r} is not an llm in the catalog — ignored, "
-                f"keeping {syn.llm!r}.{_suggest(directives.synth, catalog.llms)}"
-            )
     synth = _resolve_synth(
         catalog,
         syn,

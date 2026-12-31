@@ -13,10 +13,10 @@ from mom.adapters.eventbus import InMemoryEventBus
 from mom.config.resolve import ResolvedCatalog, resolve_catalog
 from mom.config.schema import Config
 from mom.domain.errors import MomError, UpstreamError
-from mom.domain.events import MemberCompleted, PipelineFailed, StreamEvent
+from mom.domain.events import FanoutSkipped, MemberCompleted, PipelineFailed, StreamEvent
 from mom.domain.metrics import CallMetric
 from mom.domain.ports import CallSpec, Completion, CompletionChunk
-from mom.domain.request import ChatRequestIR, MessageIR
+from mom.domain.request import ChatRequestIR, MessageIR, Sampling
 from mom.domain.results import Usage
 from mom.engine.pipeline import (
     _FREE_MODELS_REPORTED,
@@ -641,3 +641,41 @@ def test_token_free_call_is_not_reported() -> None:
     with structlog.testing.capture_logs() as logs:
         _warn_once_if_free("openrouter/some/model", Usage(), 0.0)
     assert logs == []
+
+
+class _Rows:
+    def __init__(self) -> None:
+        self.rows: list[CallMetric] = []
+
+    def record(self, metric: CallMetric) -> None:
+        self.rows.append(metric)
+
+
+async def test_a_small_budget_turn_makes_one_call_and_is_recorded_as_such():
+    catalog = _catalog(
+        """
+        version: 2
+        llms:
+          a: { model: openai/a }
+          s: { model: openai/s }
+        ensembles:
+          e:
+            members: [a]
+            synthesizer: { llm: s }
+        defaults:
+          fanout: { skip_below_max_output_tokens: 256 }
+        """
+    )
+    ir = ChatRequestIR(
+        model="e",
+        messages=(MessageIR(role="user", content="hi"),),
+        sampling=Sampling(max_output_tokens=40),
+    )
+    rows = _Rows()
+    client = FakeLLM()
+    deps = PipelineDeps(client=client, clock=ManualClock(), recorder=rows)
+
+    events = [event async for event in run_ensemble(resolve_plan(catalog, ir), deps)]
+
+    assert FanoutSkipped("small_budget") in events
+    assert [(r.role, r.turn_type) for r in rows.rows] == [("synthesis", "small_budget")]

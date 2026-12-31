@@ -51,7 +51,7 @@ The event vocabulary is small and provider-neutral:
 | --- | --- |
 | `FanoutStarted(identity, model)` | a member call is about to run |
 | `MemberCompleted(outcome)` | a member finished (carries a `ModelOutcome`: content, usage, cost, status) |
-| `FanoutSkipped(reason)` | fan-out was bypassed (`passthrough` or `tool_continuation`) |
+| `FanoutSkipped(reason)` | fan-out was bypassed (`passthrough`, `tool_continuation` or `small_budget`) |
 | `SynthesisStarted(llm, model)` | the synthesizer stream is opening |
 | `AnswerDelta(content?, reasoning?)` | a synthesizer text/reasoning delta |
 | `ToolCallStarted(index, call_id, name)` | the synthesizer opened a tool call |
@@ -142,8 +142,10 @@ Every endpoint follows the same five moves. Taking `POST /v1/chat/completions` a
      tier, plus web-search params when requested), and applies the **client's sampling** to the
      *synthesizer* (see "Sampling" note below);
    - filters image requests to vision-capable members;
-   - decides `skip_fanout` — a `passthrough` ensemble or a tool-continuation **relay** turn (the tail
-     of the conversation is tool results) goes straight to the synthesizer;
+   - decides `skip_fanout` — a `passthrough` ensemble, a tool-continuation **relay** turn (the tail
+     of the conversation is tool results), or a client output cap below
+     `skip_below_max_output_tokens` goes straight to the synthesizer. The last one is only a cost
+     saving, so it yields to the panel where only a member can see, search or vote;
    - attaches per-member `Pricing` (from config) for cost, and plans provider prompt-caching.
 
 3. **Fan out.** `run_ensemble` starts one task per member, gated by an `asyncio.Semaphore` so at
@@ -192,7 +194,9 @@ Client generation controls (`temperature`, `top_p`, `max_tokens`, `stop`, `seed`
 the **synthesizer only** — it produces the client-visible output. Advisory members keep their own
 tuned params, so a client `max_tokens` never truncates a member's internal reasoning. Client-sent
 values win over the synthesizer's configured defaults; honoring them is the whole point (v1 dropped
-them silently).
+them silently). A cap small enough to be a request for a stub instead of an answer can skip the
+panel altogether (`defaults.fanout.skip_below_max_output_tokens`), in which case that one call is
+the whole turn.
 
 ---
 
@@ -281,8 +285,9 @@ thread, so writes serialize naturally and never block the event loop.
   `MetricsRecorder` — a bounded `asyncio.Queue` (maxsize 1000) drained by a single background worker
   in batches — so a slow disk can **never backpressure token streaming**. On overflow a row is
   dropped and a counter is bumped; the row is written **off the request path**. The schema records
-  provider cache tokens and a `turn_type` (`ensemble` vs relay `continuation`) so the relay
-  cost-savings are queryable. `GET /v1/metrics/usage` reads a single-pass aggregate from this table.
+  provider cache tokens and a `turn_type` (`ensemble` for a panel turn, `relay` for a
+  tool-continuation, `small_budget` for a turn whose output cap skipped the panel) so the single-call
+  savings are queryable. `GET /v1/metrics/usage` reads a single-pass aggregate from this table.
 
 ### The cache key
 

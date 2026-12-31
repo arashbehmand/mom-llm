@@ -97,6 +97,12 @@ class FanoutDefaults(_Model):
     max_concurrency: int | None = Field(default=None, ge=1)
     min_results: int = Field(default=1, ge=0)
     deadline: Duration | None = None
+    # Answer from the synthesizer alone when the client caps its answer below this many output
+    # tokens (`max_tokens` / `max_completion_tokens` / `max_output_tokens` — the same budget).
+    # A panel is worth three extra context reads when there are substantial answers to compare;
+    # for a stub answer there is nothing to compare, so the cost buys no quality. Unset (the
+    # default) never skips, and a client that sends no cap never skips whatever the threshold.
+    skip_below_max_output_tokens: int | None = Field(default=None, ge=1)
     # When the client disconnects mid-fan-out, let the in-flight member calls finish (and cache) in
     # the background instead of cancelling them — so a retry of the same turn hits cache and goes
     # straight to synthesis. Default false keeps the zero-orphaned-spend behavior.

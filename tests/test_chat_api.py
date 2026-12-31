@@ -321,3 +321,24 @@ async def test_reasoning_content_streaming():
         if p.get("choices") and p["choices"][0].get("delta")
     )
     assert reasoning == "thinking hard"
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_a_tiny_output_cap_is_answered_without_the_panel(stream):
+    catalog = _catalog()
+    catalog.config.defaults.fanout.skip_below_max_output_tokens = 256
+    llm = FakeLLM()
+    async with _client(_container(catalog=catalog, client=llm)) as client:
+        resp = await client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "e",
+                "messages": [{"role": "user", "content": "hi"}],
+                "max_tokens": 40,
+                "stream": stream,
+            },
+        )
+    assert resp.status_code == 200
+    assert "esized " in resp.text
+    assert llm.completions == []  # no member ran
+    assert len(llm.streams) == 1
