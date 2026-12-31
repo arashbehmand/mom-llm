@@ -9,7 +9,9 @@ from __future__ import annotations
 from textwrap import dedent
 
 import anthropic
-import httpx
+
+# The anthropic SDK moved to the httpx2 transport in v2 and rejects httpx objects.
+import httpx2
 import yaml
 
 from mom.api.app import create_app
@@ -44,7 +46,7 @@ def _sdk(client: object | None = None) -> anthropic.AsyncAnthropic:
         ids=SequentialIds(),
     )
     app = create_app(container=container)
-    http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    http = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://test")
     return anthropic.AsyncAnthropic(api_key="test", base_url="http://test", http_client=http)
 
 

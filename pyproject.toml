@@ -34,7 +34,7 @@ dependencies = [
     "structlog>=24.1",
     "aiosqlite>=0.20",
     "platformdirs>=4.2",
-    "litellm>=1.115",
+    "litellm>=1.116",
     "langfuse>=3.0",
     "mcp>=2.1",
     # Direct, not transitive: mom.runtime.secrets parses the discovered .env files itself rather

@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Security
+
+- **Dependency refresh clears the weekly pip-audit failures.** `filelock` 3.32.0 → 4.7.0
+  (CVE-2026-144334/-144338/-144339/-144381/-144388/-144392), `opentelemetry-api` 1.44.0 → 1.46.2
+  (CVE-2026-114603/-126360), and `mcp` 2.1.1 → 2.4.1 (CVE-2026-59951/-115563/-116684/-116685/
+  -116686). The litellm floor rises to 1.116, whose catalog knows the late-December models
+  (Claude 5.6 pair, GPT-6.1 Sol, Grok 4.7), ending their 4096-token/$0-pricing fallback warnings.
+
 ### Added
 
 - **`consult` and `submit` take `web_search`.** The MCP tools had no way to turn on the native
